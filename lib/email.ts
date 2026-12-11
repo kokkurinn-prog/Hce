@@ -298,3 +298,20 @@ export async function sendPasswordResetEmail(to: string, token: string) {
   );
   await sendEmail(to, "Endurstilla lykilorð — stjórnborð", html);
 }
+
+export async function sendAdminInviteEmail(to: string, token: string) {
+  const setUrl = `${getSiteUrl()}/admin/endurstilla/${token}`;
+  const html = wrapEmail(
+    "Aðgangur að stjórnborði",
+    `
+      <p>Þér hefur verið boðinn aðgangur að stjórnborði MK Bókanir (bókunarkerfi Matreiðslu og framreiðsludeildar).</p>
+      <p style="margin-top: 16px;">
+        <a href="${setUrl}" style="color: #7a4b1f; font-weight: 600;">Smelltu hér til að velja lykilorð og virkja aðganginn</a>
+      </p>
+      <p style="margin-top: 24px; font-size: 13px; color: #6b6558;">
+        Hlekkurinn rennur út eftir klukkustund. Ef þú kannast ekki við þetta boð getur þú hunsað þennan tölvupóst.
+      </p>
+    `
+  );
+  await sendEmail(to, "Þér hefur verið boðinn aðgangur — MK Bókanir", html);
+}

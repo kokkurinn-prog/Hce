@@ -25,6 +25,9 @@ export function AdminNav({ email }: { email: string }) {
             <Link href="/admin/stillingar" className="hover:text-ink">
               Stillingar
             </Link>
+            <Link href="/admin/stjornendur" className="hover:text-ink">
+              Stjórnendur
+            </Link>
           </nav>
         </div>
         <div className="flex items-center gap-4 text-sm text-muted">
