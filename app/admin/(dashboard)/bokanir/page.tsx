@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { formatDateShort } from "@/lib/format";
+import { bookingReferenceCode, formatDateShort } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +69,12 @@ export default async function AdminBookingsSearchPage({
             <tbody className="divide-y divide-line">
               {bookings.map((booking) => (
                 <tr key={booking.id} className={booking.status === "CANCELLED" ? "opacity-50" : ""}>
-                  <td className="px-5 py-4 font-medium text-ink">{booking.name}</td>
+                  <td className="px-5 py-4 font-medium text-ink">
+                    {booking.name}
+                    <div className="mt-0.5 font-mono text-[10px] font-normal text-muted">
+                      {bookingReferenceCode(booking.sitting, booking)}
+                    </div>
+                  </td>
                   <td className="px-5 py-4 text-muted">{booking.email}</td>
                   <td className="px-5 py-4 text-muted">{booking.phone}</td>
                   <td className="px-5 py-4 text-muted">{booking.partySize}</td>

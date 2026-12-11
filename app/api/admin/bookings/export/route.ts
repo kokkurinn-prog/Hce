@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
-import { formatDateShort, mealTypeLabel } from "@/lib/format";
+import { bookingReferenceCode, formatDateShort, mealTypeLabel } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
     "Fjöldi",
     "Staða",
     "Greitt",
+    "Tilvísun",
     "Athugasemd",
     "Bókað",
   ];
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
       String(b.partySize),
       b.status === "CONFIRMED" ? "Staðfest" : "Afbókað",
       b.isPaid ? "Já" : "Nei",
+      bookingReferenceCode(b.sitting, b),
       b.notes ?? "",
       b.createdAt.toISOString(),
     ]

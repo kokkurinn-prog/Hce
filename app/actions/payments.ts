@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createCheckoutSession, isCardPaymentsConfigured } from "@/lib/payments";
+import { bookingReferenceCode } from "@/lib/format";
 
 export type StartCardPaymentState = { status: "idle" | "error"; message?: string };
 
@@ -28,13 +29,16 @@ export async function startCardPayment(
     return { status: "error", message: "Þessi bókun er þegar greidd." };
   }
 
+  const reference = bookingReferenceCode(booking.sitting, booking);
+
   let session;
   try {
     session = await createCheckoutSession({
       bookingId: booking.id,
       cancelToken: booking.cancelToken,
       amountKronur: booking.sitting.pricePerSeat * booking.partySize,
-      description: `${booking.sitting.title} — ${booking.name}`,
+      orderReference: reference,
+      description: `${reference} — ${booking.sitting.title} — ${booking.name}`,
     });
   } catch (err) {
     console.error("[startCardPayment] villa:", err);

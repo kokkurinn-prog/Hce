@@ -79,9 +79,13 @@ export function SettingsForm({ settings }: { settings: SettingsMap }) {
           textanum — kerfið skiptir þeim sjálfkrafa út fyrir réttar tölur úr
           hverri bókun (t.d. &bdquo;Upphæð {"{verð}"} á mann, samtals{" "}
           {"{samtals}"} fyrir hópinn, merkið greiðsluna með {"{tilvísun}"}
-          &ldquo;). Tilvísunin (t.d. HÆ01) er stillt fyrir hverja æfingu fyrir
-          sig undir „Breyta æfingu&ldquo;. Dagsetning og klukkan sjálf fylgja
-          sjálfkrafa með í hverjum pósti — ekki þörf á að skrifa það hér.
+          &ldquo;). <code>{"{tilvísun}"}</code> er einkvæmt númer fyrir
+          hverja bókun (t.d. HÆ01-3F9A2) svo þið sjáið í bankayfirliti
+          nákvæmlega hvaða bókun hver greiðsla tilheyrir — kerfið býr það til
+          sjálfkrafa og það birtist einnig alltaf í viðburðatöflunni í
+          póstinum, óháð því hvort þú notar það í textanum hér. Dagsetning og
+          klukkan sjálf fylgja sjálfkrafa með í hverjum pósti — ekki þörf á
+          að skrifa það hér.
         </p>
 
         <div className="mt-3">

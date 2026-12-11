@@ -96,7 +96,7 @@ export default async function AdminSittingDetailPage({ params }: PageProps<"/adm
               </thead>
               <tbody className="divide-y divide-line">
                 {sitting.bookings.map((booking) => (
-                  <BookingRow key={booking.id} booking={booking} />
+                  <BookingRow key={booking.id} booking={booking} sittingPaymentReference={sitting.paymentReference} />
                 ))}
               </tbody>
             </table>

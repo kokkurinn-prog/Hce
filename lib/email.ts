@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { formatDateLong, formatKronur, formatTime, mealTypeLabel } from "@/lib/format";
+import { bookingReferenceCode, formatDateLong, formatKronur, formatTime, mealTypeLabel } from "@/lib/format";
 import { getCardPaymentUrl } from "@/lib/payments";
 
 type SittingInfo = {
@@ -80,6 +80,7 @@ function sittingDetailsHtml(sitting: SittingInfo, booking: BookingInfo) {
       <tr><td style="padding: 6px 0; color: #6b6558;">Fjöldi gesta</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${booking.partySize}</td></tr>
       <tr><td style="padding: 6px 0; color: #6b6558;">Verð á mann</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${formatKronur(sitting.pricePerSeat)}</td></tr>
       <tr><td style="padding: 6px 0; color: #6b6558;">Samtals</td><td style="padding: 6px 0; text-align: right; font-weight: 700;">${formatKronur(sitting.pricePerSeat * booking.partySize)}</td></tr>
+      <tr><td style="padding: 6px 0; color: #6b6558;">Tilvísun</td><td style="padding: 6px 0; text-align: right; font-weight: 600; font-family: monospace;">${bookingReferenceCode(sitting, booking)}</td></tr>
     </table>`;
 }
 
@@ -127,7 +128,7 @@ function applyTemplateTokens(text: string, sitting: SittingInfo, booking: Bookin
     .replaceAll("{fjöldi}", String(booking.partySize))
     .replaceAll("{verð}", formatKronur(sitting.pricePerSeat))
     .replaceAll("{samtals}", formatKronur(sitting.pricePerSeat * booking.partySize))
-    .replaceAll("{tilvísun}", sitting.paymentReference ?? "");
+    .replaceAll("{tilvísun}", bookingReferenceCode(sitting, booking));
 }
 
 export async function sendPaymentReminderEmail(

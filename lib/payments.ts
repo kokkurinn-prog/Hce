@@ -33,6 +33,8 @@ export type CheckoutSessionInput = {
   bookingId: string;
   cancelToken: string;
   amountKronur: number;
+  /** Okkar eigið einkvæma tilvísunarnúmer (sjá bookingReferenceCode) — sent til Teya sem order reference svo greiðslan sé rekjanleg til réttrar bókunar í þeirra kerfi. */
+  orderReference: string;
   description: string;
 };
 

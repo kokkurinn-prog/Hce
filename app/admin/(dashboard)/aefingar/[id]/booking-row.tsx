@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateBookingDetails } from "@/app/actions/admin-bookings";
-import { cardPaymentStatusLabel } from "@/lib/format";
+import { bookingReferenceCode, cardPaymentStatusLabel } from "@/lib/format";
 import {
   CancelBookingButton,
   SendEventReminderButton,
@@ -12,7 +12,13 @@ import {
 } from "./booking-actions";
 import type { Booking } from "@/lib/generated/prisma/client";
 
-export function BookingRow({ booking }: { booking: Booking }) {
+export function BookingRow({
+  booking,
+  sittingPaymentReference,
+}: {
+  booking: Booking;
+  sittingPaymentReference: string | null;
+}) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +115,12 @@ export function BookingRow({ booking }: { booking: Booking }) {
 
   return (
     <tr className={booking.status === "CANCELLED" ? "opacity-50" : ""}>
-      <td className="px-5 py-4 font-medium text-ink">{booking.name}</td>
+      <td className="px-5 py-4 font-medium text-ink">
+        {booking.name}
+        <div className="mt-0.5 font-mono text-[10px] font-normal text-muted">
+          {bookingReferenceCode({ paymentReference: sittingPaymentReference }, booking)}
+        </div>
+      </td>
       <td className="px-5 py-4 text-muted">{booking.email}</td>
       <td className="px-5 py-4 text-muted">{booking.phone}</td>
       <td className="px-5 py-4 text-muted">{booking.partySize}</td>
