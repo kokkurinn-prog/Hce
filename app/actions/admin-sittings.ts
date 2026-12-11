@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth";
 
@@ -113,4 +114,30 @@ export async function deleteSitting(sittingId: string) {
   await requireAdminSession();
   await prisma.sitting.delete({ where: { id: sittingId } });
   revalidatePath("/admin");
+}
+
+/**
+ * Setur valdar æfingar í skjalasafn (falin úr aðallistanum, gögnin
+ * óbreytt) og sendir stjórnanda beint á skjal með öllum bókunum úr
+ * þeim — eitt skref til að loka önn án þess að týna neinu.
+ */
+export async function archiveSittings(sittingIds: string[]) {
+  await requireAdminSession();
+  if (sittingIds.length === 0) return;
+
+  await prisma.sitting.updateMany({
+    where: { id: { in: sittingIds } },
+    data: { archivedAt: new Date() },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/aefingar/skjalasafn");
+  redirect(`/api/admin/bookings/export?sittingIds=${sittingIds.join(",")}`);
+}
+
+export async function unarchiveSitting(sittingId: string) {
+  await requireAdminSession();
+  await prisma.sitting.update({ where: { id: sittingId }, data: { archivedAt: null } });
+  revalidatePath("/admin");
+  revalidatePath("/admin/aefingar/skjalasafn");
 }

@@ -23,9 +23,11 @@ export async function GET(request: NextRequest) {
   }
 
   const sittingId = request.nextUrl.searchParams.get("sittingId");
+  const sittingIdsParam = request.nextUrl.searchParams.get("sittingIds");
+  const sittingIds = sittingIdsParam ? sittingIdsParam.split(",").filter(Boolean) : null;
 
   const bookings = await prisma.booking.findMany({
-    where: sittingId ? { sittingId } : undefined,
+    where: sittingIds ? { sittingId: { in: sittingIds } } : sittingId ? { sittingId } : undefined,
     include: { sitting: true },
     orderBy: [{ sitting: { date: "asc" } }, { createdAt: "asc" }],
   });
@@ -65,7 +67,7 @@ export async function GET(request: NextRequest) {
   );
 
   const csv = [header.join(","), ...rows].join("\n");
-  const filename = sittingId ? `bokanir-${sittingId}.csv` : "bokanir-allar.csv";
+  const filename = sittingIds ? "bokanir-skjalasafn.csv" : sittingId ? `bokanir-${sittingId}.csv` : "bokanir-allar.csv";
 
   return new NextResponse(`﻿${csv}`, {
     headers: {

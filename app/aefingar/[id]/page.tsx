@@ -17,7 +17,7 @@ export default async function SittingDetailPage({ params }: PageProps<"/aefingar
 
   const booked = await getBookedSeats(sitting.id);
   const available = availableSeats(sitting.maxSeats, booked);
-  const canBook = sitting.status === "OPEN" && sitting.date >= new Date();
+  const canBook = sitting.status === "OPEN" && !sitting.archivedAt && sitting.date >= new Date();
 
   return (
     <>

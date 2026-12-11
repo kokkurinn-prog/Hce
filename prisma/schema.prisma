@@ -46,6 +46,7 @@ model Sitting {
   pricePerSeat     Int // krónur, heil tala til að forðast fljótandi kommu í peningum
   paymentReference String? // t.d. "HÆ01" — skýring sem gestir eiga að merkja greiðslu sína með
   status           SittingStatus @default(OPEN)
+  archivedAt       DateTime? // sett þegar æfing er færð í skjalasafn — falin úr aðallistanum en gögnin varðveitt
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 

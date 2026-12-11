@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 async function getOpenSittings() {
   const sittings = await prisma.sitting.findMany({
-    where: { status: "OPEN", date: { gte: new Date() } },
+    where: { status: "OPEN", archivedAt: null, date: { gte: new Date() } },
     orderBy: { date: "asc" },
   });
 
