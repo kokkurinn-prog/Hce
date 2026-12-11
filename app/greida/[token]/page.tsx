@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@/lib/prisma";
 import { formatDateLong, formatKronur, mealTypeLabel } from "@/lib/format";
 import { isCardPaymentsConfigured } from "@/lib/payments";
+import { calculateBookingPrice, tableDiscountLabel } from "@/lib/pricing";
 import { PayForm } from "./pay-form";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function PayPage({ params }: PageProps<"/greida/[token]">) 
   });
   if (!booking) notFound();
 
-  const total = booking.sitting.pricePerSeat * booking.partySize;
+  const price = calculateBookingPrice(booking.sitting.pricePerSeat, booking.partySize);
 
   return (
     <>
@@ -35,7 +36,10 @@ export default async function PayPage({ params }: PageProps<"/greida/[token]">) 
             <p className="mt-3 text-sm text-muted">
               Bókun á nafni <span className="text-ink">{booking.name}</span>, {booking.partySize} gestir.
             </p>
-            <p className="mt-3 text-lg font-semibold text-ink">{formatKronur(total)}</p>
+            {price.discount > 0 && (
+              <p className="mt-3 text-sm text-muted">{tableDiscountLabel(price.fullTables)}: -{formatKronur(price.discount)}</p>
+            )}
+            <p className="mt-1 text-lg font-semibold text-ink">{formatKronur(price.total)}</p>
           </div>
 
           <div className="mt-8">

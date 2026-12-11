@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createCheckoutSession, isCardPaymentsConfigured } from "@/lib/payments";
 import { bookingReferenceCode } from "@/lib/format";
+import { calculateBookingPrice } from "@/lib/pricing";
 
 export type StartCardPaymentState = { status: "idle" | "error"; message?: string };
 
@@ -30,13 +31,14 @@ export async function startCardPayment(
   }
 
   const reference = bookingReferenceCode(booking.sitting, booking);
+  const price = calculateBookingPrice(booking.sitting.pricePerSeat, booking.partySize);
 
   let session;
   try {
     session = await createCheckoutSession({
       bookingId: booking.id,
       cancelToken: booking.cancelToken,
-      amountKronur: booking.sitting.pricePerSeat * booking.partySize,
+      amountKronur: price.total,
       orderReference: reference,
       description: `${reference} — ${booking.sitting.title} — ${booking.name}`,
     });

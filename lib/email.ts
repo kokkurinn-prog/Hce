@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { bookingReferenceCode, formatDateLong, formatKronur, formatTime, mealTypeLabel } from "@/lib/format";
 import { getCardPaymentUrl } from "@/lib/payments";
+import { calculateBookingPrice, tableDiscountLabel } from "@/lib/pricing";
 
 type SittingInfo = {
   date: Date;
@@ -71,6 +72,11 @@ function wrapEmail(title: string, bodyHtml: string) {
 }
 
 function sittingDetailsHtml(sitting: SittingInfo, booking: BookingInfo) {
+  const price = calculateBookingPrice(sitting.pricePerSeat, booking.partySize);
+  const discountRow =
+    price.discount > 0
+      ? `<tr><td style="padding: 6px 0; color: #6b6558;">${tableDiscountLabel(price.fullTables)}</td><td style="padding: 6px 0; text-align: right; font-weight: 600; color: #2f7a4d;">-${formatKronur(price.discount)}</td></tr>`
+      : "";
   return `
     <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
       <tr><td style="padding: 6px 0; color: #6b6558;">Viðburður</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${sitting.title}</td></tr>
@@ -79,7 +85,8 @@ function sittingDetailsHtml(sitting: SittingInfo, booking: BookingInfo) {
       <tr><td style="padding: 6px 0; color: #6b6558;">Máltíð</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${mealTypeLabel(sitting.mealType)}</td></tr>
       <tr><td style="padding: 6px 0; color: #6b6558;">Fjöldi gesta</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${booking.partySize}</td></tr>
       <tr><td style="padding: 6px 0; color: #6b6558;">Verð á mann</td><td style="padding: 6px 0; text-align: right; font-weight: 600;">${formatKronur(sitting.pricePerSeat)}</td></tr>
-      <tr><td style="padding: 6px 0; color: #6b6558;">Samtals</td><td style="padding: 6px 0; text-align: right; font-weight: 700;">${formatKronur(sitting.pricePerSeat * booking.partySize)}</td></tr>
+      ${discountRow}
+      <tr><td style="padding: 6px 0; color: #6b6558;">Samtals</td><td style="padding: 6px 0; text-align: right; font-weight: 700;">${formatKronur(price.total)}</td></tr>
       <tr><td style="padding: 6px 0; color: #6b6558;">Tilvísun</td><td style="padding: 6px 0; text-align: right; font-weight: 600; font-family: monospace;">${bookingReferenceCode(sitting, booking)}</td></tr>
     </table>`;
 }
@@ -124,10 +131,11 @@ export async function sendBookingReceivedEmail(sitting: SittingInfo, booking: Bo
 }
 
 function applyTemplateTokens(text: string, sitting: SittingInfo, booking: BookingInfo) {
+  const price = calculateBookingPrice(sitting.pricePerSeat, booking.partySize);
   return text
     .replaceAll("{fjöldi}", String(booking.partySize))
     .replaceAll("{verð}", formatKronur(sitting.pricePerSeat))
-    .replaceAll("{samtals}", formatKronur(sitting.pricePerSeat * booking.partySize))
+    .replaceAll("{samtals}", formatKronur(price.total))
     .replaceAll("{tilvísun}", bookingReferenceCode(sitting, booking));
 }
 
