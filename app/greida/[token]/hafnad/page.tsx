@@ -4,13 +4,18 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@/lib/prisma";
 import { getCheckoutSessionStatus } from "@/lib/payments";
+import { sendCardPaymentConfirmedEmail } from "@/lib/email";
+import { getSettings, SETTINGS_KEYS } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentCancelledPage({ params }: PageProps<"/greida/[token]/hafnad">) {
   const { token } = await params;
 
-  let booking = await prisma.booking.findUnique({ where: { cancelToken: token } });
+  let booking = await prisma.booking.findUnique({
+    where: { cancelToken: token },
+    include: { sitting: true },
+  });
   if (!booking) notFound();
 
   // Teya sendir ekki vefkrók fyrir mistekna/hætta-við greiðslu, bara
@@ -23,11 +28,22 @@ export default async function PaymentCancelledPage({ params }: PageProps<"/greid
         booking = await prisma.booking.update({
           where: { id: booking.id },
           data: { cardPaymentStatus: "PAID", isPaid: true },
+          include: { sitting: true },
         });
+        try {
+          const settings = await getSettings();
+          const organizerEmail = settings[SETTINGS_KEYS.organizerEmail];
+          if (organizerEmail) {
+            await sendCardPaymentConfirmedEmail(booking.sitting, booking, organizerEmail);
+          }
+        } catch (err) {
+          console.error("[PaymentCancelledPage] villa við að senda greiðslutilkynningu:", err);
+        }
       } else if (status.paymentStatus === "FAILED" || status.sessionStatus === "EXPIRED") {
         booking = await prisma.booking.update({
           where: { id: booking.id },
           data: { cardPaymentStatus: "FAILED" },
+          include: { sitting: true },
         });
       }
     } catch (err) {

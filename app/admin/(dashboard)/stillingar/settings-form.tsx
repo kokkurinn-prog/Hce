@@ -119,6 +119,10 @@ export function SettingsForm({ settings }: { settings: SettingsMap }) {
         <label htmlFor="organizerEmail" className="block text-sm font-medium text-ink">
           Netfang deildar <span className="text-muted">(valfrjálst, birtist ekki gestum)</span>
         </label>
+        <p className="mt-1 text-xs text-muted">
+          Ef sett, fær þetta netfang (t.d. fjármálastjóri) sjálfkrafa tilkynningu í hvert sinn sem
+          kortagreiðsla gengur í gegn.
+        </p>
         <input
           id="organizerEmail"
           name="organizerEmail"

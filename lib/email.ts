@@ -188,6 +188,18 @@ export async function sendCancellationEmail(sitting: SittingInfo, booking: Booki
   await sendEmail(to, `Bókun afbókuð — ${sitting.title}`, html);
 }
 
+/** Innri tilkynning til fjármáladeildar — send á "Netfang deildar" í Stillingum, ef sett. */
+export async function sendCardPaymentConfirmedEmail(sitting: SittingInfo, booking: BookingInfo, to: string) {
+  const html = wrapEmail(
+    "Kortagreiðsla móttekin",
+    `
+      <p>Kortagreiðsla hefur verið staðfest fyrir eftirfarandi bókun:</p>
+      ${sittingDetailsHtml(sitting, booking)}
+    `
+  );
+  await sendEmail(to, `Kortagreiðsla móttekin — ${booking.name} — ${sitting.title}`, html);
+}
+
 export async function sendEventReminderEmail(sitting: SittingInfo, booking: BookingInfo, to: string) {
   const cancelUrl = `${getSiteUrl()}/bokun/${booking.cancelToken}/hafna`;
   const html = wrapEmail(
