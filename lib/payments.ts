@@ -118,20 +118,34 @@ export async function createCheckoutSession(input: CheckoutSessionInput): Promis
 }
 
 /**
+ * Teya Business Portal sýnir dreifilykilinn sem hráan base64-texta, án
+ * "-----BEGIN PUBLIC KEY-----" umgjarðar — Node þarf hana til að lesa
+ * lykilinn. Ef umgjörðin er þegar til staðar (t.d. verið límt inn með
+ * línuskiptingum) er henni skilað óbreyttri.
+ */
+function toPemPublicKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.includes("BEGIN PUBLIC KEY")) {
+    return trimmed.includes("\\n") ? trimmed.replace(/\\n/g, "\n") : trimmed;
+  }
+  const body = trimmed.match(/.{1,64}/g)?.join("\n") ?? trimmed;
+  return `-----BEGIN PUBLIC KEY-----\n${body}\n-----END PUBLIC KEY-----`;
+}
+
+/**
  * Staðfestir undirskrift vefkróks frá Teya (haus `x-teya-signature`,
  * RSASSA-PKCS1-v1_5/SHA-256 yfir hráa beiðnitextann — ekki endurraðað JSON).
  * Dreifilykillinn (public key) kemur úr stjórnborði Teya þegar vefkrókurinn
  * er stofnaður þar.
  */
 export function verifyWebhookSignature(rawBody: string, signatureBase64: string | null): boolean {
-  const publicKeyPem = process.env.TEYA_WEBHOOK_PUBLIC_KEY;
-  if (!publicKeyPem || !signatureBase64) return false;
+  const publicKeyRaw = process.env.TEYA_WEBHOOK_PUBLIC_KEY;
+  if (!publicKeyRaw || !signatureBase64) return false;
   try {
-    const normalizedKey = publicKeyPem.includes("\\n") ? publicKeyPem.replace(/\\n/g, "\n") : publicKeyPem;
     const verifier = crypto.createVerify("RSA-SHA256");
     verifier.update(rawBody);
     verifier.end();
-    return verifier.verify(normalizedKey, signatureBase64, "base64");
+    return verifier.verify(toPemPublicKey(publicKeyRaw), signatureBase64, "base64");
   } catch {
     return false;
   }
