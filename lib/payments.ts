@@ -4,9 +4,19 @@ function getSiteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 }
 
+function isStaging() {
+  return (process.env.TEYA_ENVIRONMENT ?? "staging") !== "production";
+}
+
+function getTeyaUrls() {
+  return isStaging()
+    ? { authUrl: "https://id.teya.xyz/oauth/v2/oauth-token", apiUrl: "https://api.teya.xyz" }
+    : { authUrl: "https://id.teya.com/oauth/v2/oauth-token", apiUrl: "https://api.teya.com" };
+}
+
 /** Er búið að setja inn Teya-aðgangsgögn í umhverfisbreytur? */
 export function isCardPaymentsConfigured() {
-  return Boolean(process.env.TEYA_MERCHANT_ID && process.env.TEYA_API_KEY);
+  return Boolean(process.env.TEYA_API_KEY && process.env.TEYA_API_SECRET);
 }
 
 /** Hlekkur sem óhætt er að birta gestum (t.d. í tölvupósti) — aðeins ef kortagreiðsla er virk. */
@@ -15,12 +25,7 @@ export function getCardPaymentUrl(cancelToken: string): string | null {
   return `${getSiteUrl()}/greida/${cancelToken}`;
 }
 
-/**
- * Slóðir sem gestur er sendur á eftir að hafa lokið (eða hætt við) greiðslu
- * hjá Teya. Þessar síður eru þegar tilbúnar — þegar `createCheckoutSession`
- * er útfært er þeim einfaldlega skilað inn sem return/cancel-slóðir í
- * beiðninni til Teya.
- */
+/** Slóðir sem gestur er sendur á eftir að hafa lokið (eða hætt við) greiðslu hjá Teya. */
 export function getReturnUrls(cancelToken: string) {
   const base = getSiteUrl();
   return {
@@ -33,37 +38,101 @@ export type CheckoutSessionInput = {
   bookingId: string;
   cancelToken: string;
   amountKronur: number;
-  /** Okkar eigið einkvæma tilvísunarnúmer (sjá bookingReferenceCode) — sent til Teya sem order reference svo greiðslan sé rekjanleg til réttrar bókunar í þeirra kerfi. */
+  /** Okkar eigið einkvæma tilvísunarnúmer (sjá bookingReferenceCode) — sent sem merchant_reference svo greiðslan sé rekjanleg í kerfi Teya. */
   orderReference: string;
   description: string;
 };
 
 export type CheckoutSession = { url: string; reference: string };
 
+let cachedToken: { token: string; expiresAt: number } | null = null;
+
+async function getAccessToken(): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 5000) {
+    return cachedToken.token;
+  }
+
+  const { authUrl } = getTeyaUrls();
+  const res = await fetch(authUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "MK-Bokanir/1.0",
+    },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: process.env.TEYA_API_KEY!,
+      client_secret: process.env.TEYA_API_SECRET!,
+      scope: "checkout/sessions/create checkout/sessions/id/get",
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Teya OAuth villa: ${res.status} ${await res.text()}`);
+  }
+
+  const data = (await res.json()) as { access_token: string; expires_in: number };
+  cachedToken = { token: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 };
+  return data.access_token;
+}
+
 /**
  * Býr til hýsta greiðslusíðu hjá Teya fyrir eina bókun og skilar hlekk sem
- * gestur er sendur á.
- *
- * ÓKLÁRAÐ: raunveruleg útfærsla vantar — nákvæm vefslóð Teya-þjónustunnar,
- * auðkenningaraðferð (TEYA_API_KEY/TEYA_API_SECRET) og svarsniðið liggja
- * ekki fyrir fyrr en samningur er kominn á og tæknigögn hafa borist (sjá
- * gátlistann sem fjármálastjóri fékk sendan). Þegar þau gögn liggja fyrir
- * þarf aðeins að fylla út þessa einu fallsútfærslu — restin af
- * greiðsluflæðinu (síða, vefkrókur, gagnagrunnsvelli) er þegar tilbúin.
+ * gestur er sendur á. ISK hefur enga smærri einingu (engar aurar) svo
+ * `value` er einfaldlega heil krónutala, án margföldunar.
  */
-export async function createCheckoutSession(_input: CheckoutSessionInput): Promise<CheckoutSession> {
+export async function createCheckoutSession(input: CheckoutSessionInput): Promise<CheckoutSession> {
   if (!isCardPaymentsConfigured()) {
     throw new Error("CARD_PAYMENTS_NOT_CONFIGURED");
   }
-  throw new Error("TEYA_INTEGRATION_NOT_IMPLEMENTED");
+
+  const token = await getAccessToken();
+  const { apiUrl } = getTeyaUrls();
+  const { successUrl, cancelUrl } = getReturnUrls(input.cancelToken);
+
+  const res = await fetch(`${apiUrl}/v2/checkout/sessions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      "Idempotency-Key": crypto.randomUUID(),
+      "User-Agent": "MK-Bokanir/1.0",
+    },
+    body: JSON.stringify({
+      amount: { currency: "ISK", value: input.amountKronur },
+      type: "SALE",
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      merchant_reference: input.orderReference,
+      metadata: { bookingId: input.bookingId },
+      ...(process.env.TEYA_MERCHANT_ID ? { store_id: process.env.TEYA_MERCHANT_ID } : {}),
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Teya villa við að stofna greiðslu: ${res.status} ${await res.text()}`);
+  }
+
+  const data = (await res.json()) as { session_id: string; session_url: string };
+  return { url: data.session_url, reference: data.session_id };
 }
 
-/** Ber saman leynilykil úr vefkróki Teya við TEYA_WEBHOOK_SECRET á öruggan hátt. */
-export function verifyWebhookSecret(providedSecret: string | null): boolean {
-  const expected = process.env.TEYA_WEBHOOK_SECRET;
-  if (!expected || !providedSecret) return false;
-  const a = Buffer.from(providedSecret);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+/**
+ * Staðfestir undirskrift vefkróks frá Teya (haus `x-teya-signature`,
+ * RSASSA-PKCS1-v1_5/SHA-256 yfir hráa beiðnitextann — ekki endurraðað JSON).
+ * Dreifilykillinn (public key) kemur úr stjórnborði Teya þegar vefkrókurinn
+ * er stofnaður þar.
+ */
+export function verifyWebhookSignature(rawBody: string, signatureBase64: string | null): boolean {
+  const publicKeyPem = process.env.TEYA_WEBHOOK_PUBLIC_KEY;
+  if (!publicKeyPem || !signatureBase64) return false;
+  try {
+    const normalizedKey = publicKeyPem.includes("\\n") ? publicKeyPem.replace(/\\n/g, "\n") : publicKeyPem;
+    const verifier = crypto.createVerify("RSA-SHA256");
+    verifier.update(rawBody);
+    verifier.end();
+    return verifier.verify(normalizedKey, signatureBase64, "base64");
+  } catch {
+    return false;
+  }
 }
