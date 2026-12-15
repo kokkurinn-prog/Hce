@@ -3,14 +3,54 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@/lib/prisma";
+import { getCheckoutSessionStatus } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentCancelledPage({ params }: PageProps<"/greida/[token]/hafnad">) {
   const { token } = await params;
 
-  const booking = await prisma.booking.findUnique({ where: { cancelToken: token } });
+  let booking = await prisma.booking.findUnique({ where: { cancelToken: token } });
   if (!booking) notFound();
+
+  // Teya sendir ekki vefkrók fyrir mistekna/hætta-við greiðslu, bara
+  // staðfesta — svo staðan er sótt beint hér til að halda skránni réttri
+  // fyrir stjórnendur (sjá kortagreiðslustöðu í stjórnborðinu).
+  if (booking.cardPaymentStatus === "PENDING" && booking.cardPaymentRef) {
+    try {
+      const status = await getCheckoutSessionStatus(booking.cardPaymentRef);
+      if (status.paymentStatus === "SUCCESS") {
+        booking = await prisma.booking.update({
+          where: { id: booking.id },
+          data: { cardPaymentStatus: "PAID", isPaid: true },
+        });
+      } else if (status.paymentStatus === "FAILED" || status.sessionStatus === "EXPIRED") {
+        booking = await prisma.booking.update({
+          where: { id: booking.id },
+          data: { cardPaymentStatus: "FAILED" },
+        });
+      }
+    } catch (err) {
+      console.error("[PaymentCancelledPage] villa við að sækja stöðu hjá Teya:", err);
+    }
+  }
+
+  if (booking.isPaid) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="flex-1">
+          <div className="mx-auto max-w-xl px-6 py-16">
+            <h1 className="font-display text-3xl text-ink">Greiðsla móttekin</h1>
+            <div className="mt-6 rounded-2xl border border-line bg-white/60 p-6 text-sm text-muted">
+              <p>Takk fyrir — greiðslan þín hefur verið staðfest.</p>
+            </div>
+          </div>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
 
   return (
     <>

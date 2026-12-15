@@ -3,19 +3,39 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@/lib/prisma";
+import { getCheckoutSessionStatus } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
 // Gestur lendir hér þegar hann kemur til baka frá greiðslusíðu Teya eftir
-// að hafa (líklega) lokið greiðslu. Sjálf staðfestingin á að hafa borist
-// gegnum vefkrókinn (/api/payments/teya/webhook) rétt á undan eða á eftir —
-// þess vegna er staðan sótt aftur hér í stað þess að gera ráð fyrir að hún
-// sé þegar rétt.
+// að hafa (líklega) lokið greiðslu. Vefkrókurinn (/api/payments/teya/webhook)
+// er aðalleiðin til að fá staðfestingu, en hann getur borist aðeins seinna
+// en síðuhleðslan sjálf — þess vegna er staðan einnig sótt beint hjá Teya
+// hér sem öryggisnet, svo gesturinn þurfi ekki að bíða eða endurhlaða.
 export default async function PaymentSuccessPage({ params }: PageProps<"/greida/[token]/tokst">) {
   const { token } = await params;
 
-  const booking = await prisma.booking.findUnique({ where: { cancelToken: token } });
+  let booking = await prisma.booking.findUnique({ where: { cancelToken: token } });
   if (!booking) notFound();
+
+  if (!booking.isPaid && booking.cardPaymentRef) {
+    try {
+      const status = await getCheckoutSessionStatus(booking.cardPaymentRef);
+      if (status.paymentStatus === "SUCCESS") {
+        booking = await prisma.booking.update({
+          where: { id: booking.id },
+          data: { cardPaymentStatus: "PAID", isPaid: true },
+        });
+      } else if (status.paymentStatus === "FAILED" || status.sessionStatus === "EXPIRED") {
+        booking = await prisma.booking.update({
+          where: { id: booking.id },
+          data: { cardPaymentStatus: "FAILED" },
+        });
+      }
+    } catch (err) {
+      console.error("[PaymentSuccessPage] villa við að sækja stöðu hjá Teya:", err);
+    }
+  }
 
   return (
     <>
@@ -29,10 +49,18 @@ export default async function PaymentSuccessPage({ params }: PageProps<"/greida/
           <div className="mt-6 rounded-2xl border border-line bg-white/60 p-6 text-sm text-muted">
             {booking.isPaid ? (
               <p>Takk fyrir — greiðslan þín hefur verið staðfest.</p>
+            ) : booking.cardPaymentStatus === "FAILED" ? (
+              <p>
+                Greiðslan tókst því miður ekki.{" "}
+                <Link href={`/greida/${token}`} className="text-gold-dark hover:underline">
+                  Smelltu hér til að reyna aftur
+                </Link>
+                .
+              </p>
             ) : (
               <p>
                 Við erum að bíða eftir staðfestingu frá greiðslugáttinni. Þetta tekur yfirleitt aðeins
-                nokkrar sekúndur — <Link href={`/greida/${token}`} className="text-gold-dark hover:underline">
+                nokkrar sekúndur — <Link href={`/greida/${token}/tokst`} className="text-gold-dark hover:underline">
                   smelltu hér til að athuga stöðuna aftur
                 </Link>.
               </p>

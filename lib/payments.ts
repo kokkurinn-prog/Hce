@@ -117,6 +117,35 @@ export async function createCheckoutSession(input: CheckoutSessionInput): Promis
   return { url: data.session_url, reference: data.session_id };
 }
 
+export type CheckoutSessionStatus = {
+  sessionStatus: "ACTIVE" | "PROCESSING" | "COMPLETED" | "EXPIRED";
+  paymentStatus: "NONE" | "SUCCESS" | "FAILED" | null;
+};
+
+/**
+ * Sækir núverandi stöðu greiðslulotu beint hjá Teya — notað sem öryggisnet
+ * á skila-/villusíðum gestsins ef vefkrókurinn er seinni í svifum en
+ * síðuhleðslan sjálf (eða berst alls ekki, t.d. ef greiðsla mistókst —
+ * Teya sendir ekki vefkrók fyrir mistekna greiðslu, bara staðfesta).
+ */
+export async function getCheckoutSessionStatus(sessionId: string): Promise<CheckoutSessionStatus> {
+  const token = await getAccessToken();
+  const { apiUrl } = getTeyaUrls();
+  const res = await fetch(`${apiUrl}/v2/checkout/sessions/${sessionId}`, {
+    headers: { Authorization: `Bearer ${token}`, "User-Agent": "MK-Bokanir/1.0" },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Teya villa við að sækja stöðu: ${res.status} ${await res.text()}`);
+  }
+
+  const data = (await res.json()) as { session_status: string; payment_status?: string };
+  return {
+    sessionStatus: data.session_status as CheckoutSessionStatus["sessionStatus"],
+    paymentStatus: (data.payment_status as CheckoutSessionStatus["paymentStatus"]) ?? null,
+  };
+}
+
 /**
  * Teya Business Portal sýnir dreifilykilinn sem hráan base64-texta, án
  * "-----BEGIN PUBLIC KEY-----" umgjarðar — Node þarf hana til að lesa
