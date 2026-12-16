@@ -1,4 +1,18 @@
 import crypto from "crypto";
+import * as Sentry from "@sentry/nextjs";
+
+/**
+ * Teya-köll eru oft gripin og breytt í vinaleg skilaboð til gests (t.d.
+ * "reyndu aftur síðar") — án þessa myndu alvöru bilanir hjá Teya (t.d.
+ * þeirra þjónn niðri) aldrei rata til Sentry, af því villan er aldrei
+ * látin fljúga óséð upp í gegn. Þess vegna er hún tilkynnt hér, á
+ * upprunastað, áður en henni er kastað áfram.
+ */
+function reportTeyaError(message: string, context: Record<string, unknown>): never {
+  const err = new Error(message);
+  Sentry.captureException(err, { extra: context });
+  throw err;
+}
 
 function getSiteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -68,7 +82,7 @@ async function getAccessToken(): Promise<string> {
   });
 
   if (!res.ok) {
-    throw new Error(`Teya OAuth villa: ${res.status} ${await res.text()}`);
+    reportTeyaError("Teya OAuth villa", { status: res.status, body: await res.text() });
   }
 
   const data = (await res.json()) as { access_token: string; expires_in: number };
@@ -110,7 +124,11 @@ export async function createCheckoutSession(input: CheckoutSessionInput): Promis
   });
 
   if (!res.ok) {
-    throw new Error(`Teya villa við að stofna greiðslu: ${res.status} ${await res.text()}`);
+    reportTeyaError("Teya villa við að stofna greiðslu", {
+      status: res.status,
+      body: await res.text(),
+      bookingId: input.bookingId,
+    });
   }
 
   const data = (await res.json()) as { session_id: string; session_url: string };
@@ -136,7 +154,7 @@ export async function getCheckoutSessionStatus(sessionId: string): Promise<Check
   });
 
   if (!res.ok) {
-    throw new Error(`Teya villa við að sækja stöðu: ${res.status} ${await res.text()}`);
+    reportTeyaError("Teya villa við að sækja stöðu", { status: res.status, body: await res.text(), sessionId });
   }
 
   const data = (await res.json()) as { session_status: string; payment_status?: string };
