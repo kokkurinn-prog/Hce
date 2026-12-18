@@ -113,15 +113,23 @@ function cardPaymentButtonHtml(cancelToken: string) {
     </p>`;
 }
 
-export async function sendBookingReceivedEmail(sitting: SittingInfo, booking: BookingInfo, to: string) {
+export async function sendBookingReceivedEmail(
+  sitting: SittingInfo,
+  booking: BookingInfo,
+  to: string,
+  requiresCardPayment: boolean
+) {
   const cancelUrl = `${getSiteUrl()}/bokun/${booking.cancelToken}/hafna`;
+  const paymentLine = requiresCardPayment
+    ? "<p>Nú opnast greiðslusíða þar sem þú getur klárað kortagreiðsluna og tryggt sætið endanlega.</p>"
+    : "<p>Um það bil viku fyrir viðburðinn sendum við þér staðfestingu ásamt greiðsluupplýsingum.</p>";
   const html = wrapEmail(
     "Bókun móttekin",
     `
       <p>Sæl/l ${booking.name},</p>
       <p>Takk fyrir bókunina! Hún hefur verið skráð og sætin frátekin.</p>
       ${sittingDetailsHtml(sitting, booking)}
-      <p>Um það bil viku fyrir viðburðinn sendum við þér staðfestingu ásamt greiðsluupplýsingum.</p>
+      ${paymentLine}
       <p style="margin-top: 24px; font-size: 13px; color: #6b6558;">
         Þarftu að afbóka? <a href="${cancelUrl}" style="color: #7a4b1f;">Smelltu hér til að afbóka</a>.
       </p>
@@ -162,7 +170,7 @@ export async function sendPaymentReminderEmail(
     "Staðfesting og greiðsluupplýsingar",
     `
       <p>Sæl/l ${booking.name},</p>
-      <p>Viðburðurinn þinn er eftir viku — hér er staðfesting bókunarinnar og greiðsluupplýsingar.</p>
+      <p>Viðburðurinn þinn er eftir viku og við sjáum ekki enn að greiðsla hafi borist — hér eru greiðsluupplýsingar.</p>
       ${sittingDetailsHtml(sitting, booking)}
       ${bankHtml}
       ${cardPaymentButtonHtml(booking.cancelToken)}

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   const firstSittings = await prisma.sitting.findMany({
     where: { date: dateRange(FIRST_REMINDER_DAYS_BEFORE) },
     include: {
-      bookings: { where: { status: "CONFIRMED", reminderSentAt: null } },
+      bookings: { where: { status: "CONFIRMED", isPaid: false, reminderSentAt: null } },
     },
   });
 

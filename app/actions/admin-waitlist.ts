@@ -76,7 +76,8 @@ export async function promoteWaitlistEntry(entryId: string): Promise<PromoteWait
     await sendBookingReceivedEmail(
       booking.sitting,
       { id: booking.id, name: booking.name, partySize: booking.partySize, cancelToken: booking.cancelToken },
-      booking.email
+      booking.email,
+      false
     );
 
     revalidatePath(`/admin/aefingar/${entry.sittingId}`);

@@ -27,8 +27,7 @@ export function BookingForm({ sittingId, available }: { sittingId: string; avail
       <div className="rounded-2xl border border-gold/40 bg-cream-muted p-6">
         <p className="font-display text-lg text-ink">Bókun móttekin</p>
         <p className="mt-2 text-sm text-muted">
-          Við höfum sent staðfestingu á netfangið sem þú skráðir. Um það bil
-          viku fyrir viðburðinn sendum við þér greiðsluupplýsingar.
+          {state.message ?? "Við höfum sent staðfestingu á netfangið sem þú skráðir."}
         </p>
         {state.cancelToken && (
           <p className="mt-4 text-xs text-muted">

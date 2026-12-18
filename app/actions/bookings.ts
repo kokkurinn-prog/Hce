@@ -2,8 +2,12 @@
 
 import { z } from "zod";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { sendBookingReceivedEmail, sendCancellationEmail } from "@/lib/email";
+import { createCheckoutSession, isCardPaymentsConfigured } from "@/lib/payments";
+import { bookingReferenceCode } from "@/lib/format";
+import { calculateBookingPrice } from "@/lib/pricing";
 
 const RATE_LIMIT_WINDOW_MINUTES = 10;
 const RATE_LIMIT_MAX_BOOKINGS = 3;
@@ -82,8 +86,9 @@ export async function createBooking(
 
   const data = parsed.data;
 
+  let booking;
   try {
-    const booking = await prisma.$transaction(async (tx) => {
+    booking = await prisma.$transaction(async (tx) => {
       const sitting = await tx.sitting.findUnique({ where: { id: data.sittingId } });
       if (!sitting || sitting.status !== "OPEN") {
         throw new Error("SITTING_CLOSED");
@@ -117,14 +122,6 @@ export async function createBooking(
         include: { sitting: true },
       });
     });
-
-    await sendBookingReceivedEmail(
-      booking.sitting,
-      { id: booking.id, name: booking.name, partySize: booking.partySize, cancelToken: booking.cancelToken },
-      booking.email
-    );
-
-    return { status: "success", bookingId: booking.id, cancelToken: booking.cancelToken };
   } catch (err) {
     if (err instanceof Error && err.message === "SITTING_CLOSED") {
       return { status: "error", message: "Því miður er þessi æfing ekki lengur opin fyrir bókanir." };
@@ -142,6 +139,48 @@ export async function createBooking(
     console.error("[createBooking] villa:", err);
     return { status: "error", message: "Eitthvað fór úrskeiðis. Vinsamlegast reynið aftur." };
   }
+
+  const price = calculateBookingPrice(booking.sitting.pricePerSeat, booking.partySize);
+  const requiresCardPayment = isCardPaymentsConfigured() && price.total > 0;
+
+  await sendBookingReceivedEmail(
+    booking.sitting,
+    { id: booking.id, name: booking.name, partySize: booking.partySize, cancelToken: booking.cancelToken },
+    booking.email,
+    requiresCardPayment
+  );
+
+  if (!requiresCardPayment) {
+    return { status: "success", bookingId: booking.id, cancelToken: booking.cancelToken };
+  }
+
+  const reference = bookingReferenceCode(booking.sitting, booking);
+  let session;
+  try {
+    session = await createCheckoutSession({
+      bookingId: booking.id,
+      cancelToken: booking.cancelToken,
+      amountKronur: price.total,
+      orderReference: reference,
+      description: `${reference} — ${booking.sitting.title} — ${booking.name}`,
+    });
+  } catch (err) {
+    console.error("[createBooking] villa við að opna greiðslusíðu:", err);
+    return {
+      status: "success",
+      bookingId: booking.id,
+      cancelToken: booking.cancelToken,
+      message:
+        "Bókunin er staðfest en ekki tókst að opna greiðslusíðu núna. Notaðu greiðsluhlekkinn í tölvupóstinum sem þú fékkst til að reyna aftur.",
+    };
+  }
+
+  await prisma.booking.update({
+    where: { id: booking.id },
+    data: { cardPaymentStatus: "PENDING", cardPaymentRef: session.reference },
+  });
+
+  redirect(session.url);
 }
 
 export type CancelBookingState = { status: "idle" | "error" | "success"; message?: string };

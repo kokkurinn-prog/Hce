@@ -94,7 +94,8 @@ export async function createBookingManually(
       await sendBookingReceivedEmail(
         booking.sitting,
         { id: booking.id, name: booking.name, partySize: booking.partySize, cancelToken: booking.cancelToken },
-        booking.email
+        booking.email,
+        false
       );
     }
 
